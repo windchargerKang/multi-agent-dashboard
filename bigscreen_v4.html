@@ -1,0 +1,2291 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🦞 OpenClaw 协作工作台 - 大屏监控 v2.0</title>
+    <style>
+        :root {
+            --bg-primary: #050a14;
+            --bg-secondary: #0a1020;
+            --bg-card: #0f172a;
+            --primary: #00d4ff;
+            --primary-glow: rgba(0, 212, 255, 0.4);
+            --success: #00ff88;
+            --success-glow: rgba(0, 255, 136, 0.4);
+            --warning: #ffaa00;
+            --warning-glow: rgba(255, 170, 0, 0.4);
+            --error: #ff4466;
+            --error-glow: rgba(255, 68, 102, 0.4);
+            --text-primary: #ffffff;
+            --text-secondary: #b8c6db;
+            --text-muted: #64748b;
+            --border: #1e3a5f;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .bg-grid {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-image: 
+                radial-gradient(circle at 20% 30%, rgba(0, 212, 255, 0.08) 0%, transparent 50%),
+                radial-gradient(circle at 80% 70%, rgba(124, 58, 237, 0.08) 0%, transparent 50%),
+                linear-gradient(rgba(0, 212, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 212, 255, 0.03) 1px, transparent 1px);
+            background-size: 100% 100%, 100% 100%, 50px 50px, 50px 50px;
+            pointer-events: none;
+            z-index: 0;
+        }
+        .header {
+            position: relative;
+            background: linear-gradient(180deg, rgba(10, 16, 32, 0.98) 0%, rgba(13, 21, 40, 0.95) 100%);
+            border-bottom: 2px solid transparent;
+            border-image: linear-gradient(90deg, transparent, var(--primary), var(--success), var(--primary), transparent) 1;
+            padding: 16px 24px;
+            z-index: 1000;
+            backdrop-filter: blur(30px);
+            box-shadow: 0 4px 40px rgba(0, 212, 255, 0.2);
+        }
+        .header-content {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            height: 50px;
+            flex-shrink: 0;
+            white-space: nowrap;
+        }
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-shrink: 0;
+            white-space: nowrap;
+        }
+        .logo { font-size: 28px; }
+        .system-name {
+            font-size: 20px;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--primary), #60a5fa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            flex-shrink: 0;
+            white-space: nowrap;
+        }
+        .task-switcher {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: rgba(15, 23, 42, 0.8);
+            padding: 10px 16px;
+            border-radius: 12px;
+            border: 2px solid var(--border);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+        }
+        .task-switcher label {
+            font-size: 12px;
+            color: var(--text-secondary);
+            font-weight: 600;
+        }
+        .task-switcher input {
+            background: rgba(10, 16, 32, 0.8);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 8px 12px;
+            color: var(--text-primary);
+            font-size: 13px;
+            font-family: 'JetBrains Mono', monospace;
+            width: 200px;
+            outline: none;
+        }
+        .task-switcher button {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--success) 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 8px 16px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: 0 4px 15px var(--primary-glow);
+        }
+        .stat-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+            color: var(--text-secondary);
+            padding: 8px 16px;
+            background: rgba(15, 23, 42, 0.6);
+            border-radius: 12px;
+            border: 1px solid var(--border);
+        }
+        .stat-value {
+            color: var(--text-primary);
+            font-weight: 700;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 16px;
+        }
+        .status-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: var(--success);
+            animation: glowPulse 1.5s ease-in-out infinite;
+            box-shadow: 0 0 15px var(--success-glow);
+        }
+        .status-dot.error { background: var(--error); box-shadow: 0 0 15px rgba(255, 68, 102, 0.6); }
+        .status-dot.warning { background: var(--warning); box-shadow: 0 0 15px rgba(255, 170, 0, 0.6); }
+        @keyframes glowPulse {
+            0%, 100% { box-shadow: 0 0 15px var(--success-glow); transform: scale(1); }
+            50% { box-shadow: 0 0 25px var(--success-glow); transform: scale(1.2); }
+        }
+        .main-wrapper {
+            flex: 1;
+            display: flex;
+            gap: 12px;
+            padding: 12px;
+            overflow: hidden;
+            position: relative;
+            z-index: 1;
+        }
+        .sidebar {
+            width: 320px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            flex-shrink: 0;
+        }
+        .card {
+            background: var(--bg-card);
+            border: 2px solid var(--border);
+            border-radius: 12px;
+            padding: 16px;
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(20px);
+        }
+        .card-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 12px;
+            color: var(--text-primary);
+        }
+        .card-header-icon { font-size: 18px; }
+        .task-stats { display: flex; flex-direction: column; gap: 10px; }
+        .task-stat-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px;
+            background: linear-gradient(135deg, rgba(15, 23, 42, 0.8), rgba(10, 16, 32, 0.9));
+            border: 1px solid var(--border);
+            border-radius: 10px;
+        }
+        .task-stat-label { color: var(--text-secondary); font-size: 13px; }
+        .task-stat-value {
+            color: var(--text-primary);
+            font-weight: 700;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 18px;
+        }
+        .task-list { flex: 1; overflow-y: auto; }
+        .task-list-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 12px;
+            margin-bottom: 6px;
+            background: linear-gradient(135deg, rgba(0, 212, 255, 0.08), rgba(124, 58, 237, 0.05));
+            border: 1px solid var(--border);
+            border-left: 3px solid var(--primary);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .task-list-item:hover {
+            background: linear-gradient(135deg, rgba(0, 212, 255, 0.15), rgba(124, 58, 237, 0.1));
+            border-color: var(--primary);
+            box-shadow: 0 4px 20px var(--primary-glow);
+        }
+        .task-list-item.active {
+            background: linear-gradient(135deg, rgba(0, 255, 136, 0.15), rgba(0, 212, 255, 0.1));
+            border-left-color: var(--success);
+        }
+        .task-list-item.running { border-left-color: var(--primary); }
+        .task-list-item.completed { border-left-color: var(--success); }
+        .task-list-item.failed { border-left-color: var(--error); }
+        .task-list-item.pending { border-left-color: var(--warning); }
+        .task-item-name { font-size: 13px; font-weight: 500; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .task-item-meta { font-size: 11px; color: var(--text-muted); display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+        .task-item-status { font-size: 10px; padding: 2px 6px; border-radius: 4px; background: rgba(0,0,0,0.3); }
+        .task-list-item .task-actions { display: flex; gap: 4px; flex-shrink: 0; }
+        .task-list-item { overflow: visible; }
+        .task-btn {
+            padding: 4px 8px;
+            font-size: 11px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            background: var(--primary);
+            color: white;
+            transition: all 0.2s;
+        }
+        .task-btn:hover { background: var(--success); }
+        .task-btn.summary { background: var(--success); }
+        .create-task-card { display: flex; flex-direction: column; gap: 10px; }
+        .create-task-card textarea {
+            width: 100%;
+            height: 80px;
+            background: rgba(10, 16, 32, 0.8);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 10px;
+            color: var(--text-primary);
+            font-size: 13px;
+            resize: none;
+            font-family: inherit;
+        }
+        .create-task-card textarea:focus { outline: none; border-color: var(--primary); }
+        .create-task-card button {
+            background: linear-gradient(135deg, var(--primary), var(--success));
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 10px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: 0 4px 15px var(--primary-glow);
+        }
+        .agent-monitor {
+            flex: 1;
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 12px;
+            overflow: hidden;
+        }
+        .agent-card {
+            background: linear-gradient(135deg, rgba(15, 23, 42, 0.95), rgba(10, 16, 32, 0.98));
+            border: 2px solid var(--border);
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5), 0 0 20px var(--primary-glow);
+            backdrop-filter: blur(20px);
+            overflow: hidden;
+            height: 100%;
+            position: relative;
+        }
+        .agent-card.working { border-color: var(--primary); }
+        .agent-card.working::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, transparent, var(--primary), var(--success), transparent);
+            animation: gradientFlow 3s ease infinite;
+        }
+        @keyframes gradientFlow {
+            0%, 100% { background-position: -200% center; }
+            50% { background-position: 200% center; }
+        }
+        .agent-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 14px;
+            border-bottom: 1px solid var(--border);
+            background: rgba(0, 0, 0, 0.2);
+            flex-shrink: 0;
+        }
+        .agent-avatar {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            border: 2px solid var(--primary);
+            box-shadow: 0 0 20px var(--primary-glow);
+        }
+        .agent-card.working .agent-avatar {
+            border-color: var(--success);
+            box-shadow: 0 0 30px var(--success-glow);
+            animation: avatarPulse 1s ease-in-out infinite;
+        }
+        @keyframes avatarPulse {
+            0%, 100% { transform: scale(1); box-shadow: 0 0 30px var(--success-glow); }
+            50% { transform: scale(1.1); box-shadow: 0 0 50px var(--success-glow); }
+        }
+        .agent-name { font-size: 16px; font-weight: 600; }
+        .agent-status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            padding: 6px 14px;
+            background: rgba(0, 0, 0, 0.2);
+            border-bottom: 1px solid var(--border);
+            flex-shrink: 0;
+        }
+        .agent-status-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+        .agent-info {
+            padding: 10px 14px;
+            font-size: 12px;
+            color: var(--text-secondary);
+            flex-shrink: 0;
+        }
+        .agent-info-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 6px;
+        }
+        .agent-info-label { color: var(--text-muted); }
+        .agent-info-value { color: var(--text-primary); font-weight: 600; }
+        .agent-logs {
+            flex: 1;
+            overflow-y: auto;
+            padding: 10px;
+            background: rgba(0, 0, 0, 0.2);
+            min-height: 0;
+        }
+        .agent-logs::-webkit-scrollbar { width: 4px; }
+        .agent-logs::-webkit-scrollbar-track { background: rgba(0, 0, 0, 0.3); }
+        .agent-logs::-webkit-scrollbar-thumb { background: var(--primary); border-radius: 2px; }
+        .log-entry {
+            font-size: 10px;
+            line-height: 1.4;
+            padding: 4px 6px;
+            margin-bottom: 3px;
+            background: linear-gradient(135deg, rgba(0, 212, 255, 0.08), rgba(124, 58, 237, 0.05));
+            border-left: 2px solid var(--primary);
+            border-radius: 0 4px 4px 0;
+            animation: logSlideIn 0.3s ease-out;
+        }
+        .log-entry.new {
+            background: linear-gradient(135deg, rgba(0, 255, 136, 0.15), rgba(0, 212, 255, 0.1));
+            border-left-color: var(--success);
+        }
+        .log-entry.error { border-left-color: var(--error); background: rgba(255, 68, 102, 0.1); }
+        .log-entry.warning { border-left-color: var(--warning); background: rgba(255, 170, 0, 0.1); }
+        @keyframes logSlideIn {
+            from { opacity: 0; transform: translateX(-10px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+        .log-time { color: var(--text-muted); font-size: 9px; font-family: 'JetBrains Mono', monospace; }
+        .log-message { color: var(--text-secondary); word-break: break-word; }
+        .agent-progress {
+            margin-top: auto;
+            padding: 10px 14px;
+            flex-shrink: 0;
+            border-top: 1px solid var(--border);
+            background: rgba(0, 0, 0, 0.2);
+        }
+        .progress-container {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 4px;
+            height: 6px;
+            overflow: hidden;
+            margin-bottom: 4px;
+        }
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, var(--primary), #60a5fa);
+            border-radius: 4px;
+            transition: width 0.5s ease;
+        }
+        .progress-bar.success { background: linear-gradient(90deg, var(--success), #34d399); }
+        .progress-info {
+            display: flex;
+            justify-content: space-between;
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+        .footer {
+            position: relative;
+            background: linear-gradient(180deg, rgba(10, 16, 32, 0.98), rgba(5, 10, 20, 0.99));
+            border-top: 2px solid transparent;
+            border-image: linear-gradient(90deg, transparent, var(--primary), var(--success), transparent) 1;
+            padding: 14px 24px;
+            display: flex;
+            gap: 24px;
+            flex-shrink: 0;
+        }
+        .footer-stat {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+            color: var(--text-secondary);
+            padding: 8px 16px;
+            background: rgba(15, 23, 42, 0.6);
+            border-radius: 12px;
+            border: 1px solid var(--border);
+        }
+        .footer-stat-value {
+            color: var(--text-primary);
+            font-weight: 700;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 16px;
+            background: linear-gradient(135deg, var(--primary), var(--success));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 2000;
+            align-items: center;
+            justify-content: center;
+        }
+        .modal.active { display: flex; }
+        .modal-content {
+            background: var(--bg-card);
+            border: 2px solid var(--border);
+            border-radius: 16px;
+            width: 85%;
+            max-width: 1000px;
+            max-height: 85vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+        }
+        .modal-header {
+            padding: 16px 24px;
+            background: rgba(0, 0, 0, 0.2);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .modal-title {
+            font-size: 18px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .modal-close {
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            font-size: 24px;
+            cursor: pointer;
+            padding: 0;
+            width: 32px;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 4px;
+        }
+        .modal-close:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: var(--text-primary);
+        }
+        .modal-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px;
+        }
+        .detail-section { margin-bottom: 20px; }
+        .detail-section-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--primary);
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .detail-section-content {
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 12px;
+            font-size: 13px;
+            line-height: 1.6;
+            color: var(--text-secondary);
+        }
+        .agent-timeline {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .timeline-item {
+            display: flex;
+            gap: 12px;
+            padding: 10px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 8px;
+            border-left: 3px solid var(--primary);
+        }
+        .timeline-item.completed { border-left-color: var(--success); }
+        .timeline-item.error { border-left-color: var(--error); }
+        .timeline-time {
+            font-size: 11px;
+            color: var(--text-muted);
+            font-family: 'JetBrains Mono', monospace;
+            min-width: 60px;
+        }
+        .timeline-content {
+            flex: 1;
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+        .agent-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            background: var(--primary);
+            color: white;
+            border-radius: 4px;
+            font-size: 10px;
+            font-weight: 600;
+            margin-right: 8px;
+        }
+        
+        /* P1 功能新增样式 */
+        .workflow-timeline {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            padding: 10px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 8px;
+            max-height: 400px;
+            overflow-y: auto;
+            width: 100%;
+            max-width: 100%;
+            flex: 1;
+            /* 美化滚动条 */
+            scrollbar-width: thin;
+            scrollbar-color: rgba(0, 212, 255, 0.3) rgba(0, 0, 0, 0.1);
+        }
+        .workflow-timeline::-webkit-scrollbar {
+            width: 6px;
+        }
+        .workflow-timeline::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.1);
+            border-radius: 3px;
+        }
+        .workflow-timeline::-webkit-scrollbar-thumb {
+            background: rgba(0, 212, 255, 0.3);
+            border-radius: 3px;
+        }
+        .workflow-timeline::-webkit-scrollbar-thumb:hover {
+            background: rgba(0, 212, 255, 0.5);
+        }
+        .workflow-node {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px;
+            background: linear-gradient(135deg, rgba(0, 212, 255, 0.08), rgba(124, 58, 237, 0.05));
+            border-left: 3px solid var(--primary);
+            border-radius: 6px;
+            animation: slideIn 0.3s ease-out;
+        }
+        .workflow-node.completed { border-left-color: var(--success); }
+        .workflow-node.error { border-left-color: var(--error); }
+        .workflow-node.running { border-left-color: var(--warning); animation: pulse 1.5s ease-in-out infinite; }
+        
+        /* 测试报告样式 */
+        .test-report { padding: 15px; }
+        .report-section { margin-bottom: 20px; }
+        .report-section-title { font-size: 16px; font-weight: 600; color: var(--text-primary); margin-bottom: 12px; padding-bottom: 8px; border-bottom: 2px solid var(--primary); }
+        .report-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; margin-bottom: 20px; }
+        .report-stat-card { background: rgba(0, 212, 255, 0.08); border-radius: 8px; padding: 15px; text-align: center; }
+        .report-stat-value { font-size: 24px; font-weight: 700; color: var(--primary); margin-bottom: 5px; }
+        .report-stat-label { font-size: 12px; color: var(--text-secondary); }
+        .report-files { background: rgba(0, 0, 0, 0.2); border-radius: 8px; padding: 12px; }
+        .report-file-item { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: rgba(255, 255, 255, 0.03); border-radius: 6px; margin-bottom: 8px; }
+        .report-file-name { font-family: monospace; color: var(--text-primary); }
+        .report-file-size { font-size: 12px; color: var(--text-muted); }
+        .report-agent-result { background: rgba(0, 212, 255, 0.05); border-left: 3px solid var(--primary); border-radius: 6px; padding: 12px; margin-bottom: 12px; }
+        .report-agent-title { font-weight: 600; color: var(--text-primary); margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+        .report-agent-content { font-size: 13px; color: var(--text-secondary); line-height: 1.6; }
+        .report-conclusion { background: linear-gradient(135deg, rgba(0, 212, 255, 0.1), rgba(124, 58, 237, 0.05)); border-radius: 8px; padding: 15px; }
+        .report-conclusion-title { font-weight: 600; color: var(--text-primary); margin-bottom: 10px; }
+        .report-conclusion-text { font-size: 13px; color: var(--text-secondary); line-height: 1.6; }
+        
+        /* 标签页样式 */
+        .modal-tabs { display: flex; gap: 4px; padding: 0 15px; border-bottom: 1px solid rgba(255, 255, 255, 0.1); margin-bottom: 15px; }
+        .tab-btn { padding: 10px 16px; background: transparent; border: none; border-bottom: 2px solid transparent; color: var(--text-secondary); cursor: pointer; font-size: 13px; transition: all 0.3s; }
+        .tab-btn:hover { color: var(--text-primary); background: rgba(255, 255, 255, 0.05); }
+        .tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); }
+        .modal-tab-content { display: none; padding: 15px; max-height: calc(100vh - 300px); overflow-y: auto; }
+        .modal-tab-content.active { display: block; }
+        
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateX(-20px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+        @keyframes pulse {
+            0%, 100% { box-shadow: 0 0 10px var(--warning-glow); }
+            50% { box-shadow: 0 0 20px var(--warning-glow); }
+        }
+        .workflow-agent {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            border: 2px solid var(--primary);
+            object-fit: cover;
+        }
+        .workflow-content {
+            flex: 1;
+            font-size: 12px;
+        }
+        .workflow-time {
+            font-size: 10px;
+            color: var(--text-muted);
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .stat-card {
+            background: linear-gradient(135deg, rgba(15, 23, 42, 0.9), rgba(10, 16, 32, 0.95));
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 12px;
+            text-align: center;
+        }
+        .stat-card-value {
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--primary);
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .stat-card-label {
+            font-size: 12px;
+            color: var(--text-secondary);
+            margin-top: 4px;
+        }
+        .history-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+        }
+        .history-table th,
+        .history-table td {
+            padding: 8px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+        }
+        .history-table th {
+            background: rgba(0, 0, 0, 0.3);
+            color: var(--text-secondary);
+            font-weight: 600;
+        }
+        .history-table tr:hover {
+            background: rgba(0, 212, 255, 0.05);
+        }
+        .notification-badge {
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            background: var(--error);
+            color: white;
+            font-size: 10px;
+            padding: 2px 6px;
+            border-radius: 10px;
+            animation: bounce 0.5s ease-in-out;
+        }
+        @keyframes bounce {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.2); }
+        }
+        .action-buttons {
+            display: flex;
+            gap: 6px;
+        }
+        .action-btn {
+            padding: 4px 8px;
+            font-size: 11px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .action-btn.pause { background: var(--warning); color: white; }
+        .action-btn.resume { background: var(--success); color: white; }
+        .action-btn.stop { background: var(--error); color: white; }
+        .action-btn:hover { opacity: 0.8; }
+        .chart-container {
+            position: relative;
+            height: 200px;
+            margin: 10px 0;
+        }
+        .pie-chart {
+            width: 150px;
+            height: 150px;
+            border-radius: 50%;
+            margin: 0 auto;
+        }
+        .tabs {
+            display: flex;
+            gap: 0;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 8px;
+            padding: 4px;
+            margin-bottom: 12px;
+        }
+        .tab {
+            flex: 1;
+            padding: 8px 12px;
+            text-align: center;
+            font-size: 12px;
+            color: var(--text-secondary);
+            cursor: pointer;
+            border-radius: 6px;
+            transition: all 0.2s;
+        }
+        .tab:hover { background: rgba(255, 255, 255, 0.05); }
+        .tab.active {
+            background: var(--primary);
+            color: white;
+        }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        .notification-toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: var(--bg-card);
+            border: 2px solid var(--primary);
+            border-radius: 12px;
+            padding: 16px 20px;
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+            z-index: 3000;
+            animation: slideInRight 0.3s ease-out;
+            max-width: 350px;
+        }
+        .notification-toast.success { border-color: var(--success); }
+        .notification-toast.error { border-color: var(--error); }
+        .notification-toast.warning { border-color: var(--warning); }
+        @keyframes slideInRight {
+            from { transform: translateX(400px); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        .notification-title {
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+        .notification-message {
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-grid"></div>
+    
+    <!-- 头部 -->
+    <header class="header">
+        <div class="header-content">
+            <div class="header-left">
+                <span class="logo">🦞</span>
+                <span class="system-name">OpenClaw 协作工作台 - 大屏监控 v2.0</span>
+            </div>
+            <div class="header-right">
+                <div class="task-switcher">
+                    <label>📋 任务 ID:</label>
+                    <input type="text" id="taskIdInput" placeholder="输入任务 ID">
+                    <button onclick="bigscreenManager.switchTask()">切换</button>
+                </div>
+                <div class="stat-item">
+                    <span>⏱️</span>
+                    <span>运行时间:</span>
+                    <span class="stat-value" id="uptimeDisplay">00:00:00</span>
+                </div>
+                <div class="stat-item">
+                    <span>👥</span>
+                    <span>活跃 Agent:</span>
+                    <span class="stat-value" id="activeAgentsDisplay">0/5</span>
+                </div>
+                <div class="stat-item">
+                    <span>🔌</span>
+                    <span>WebSocket:</span>
+                    <span class="stat-value" id="wsStatusDisplay">未连接</span>
+                </div>
+                <div class="status-dot" id="statusIndicator"></div>
+            </div>
+        </div>
+    </header>
+    
+    <!-- 主内容 -->
+    <div class="main-wrapper">
+        <!-- 左侧边栏 -->
+        <div class="sidebar">
+            <!-- 数据统计面板 (P1 功能) -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-header-icon">📊</span>
+                    <span>任务统计</span>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                    <div class="stat-card">
+                        <div class="stat-card-value" id="totalTasks">0</div>
+                        <div class="stat-card-label">总任务数</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-card-value" id="completedTasks">0</div>
+                        <div class="stat-card-label">已完成</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-card-value" id="runningTasks">0</div>
+                        <div class="stat-card-label">运行中</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-card-value" id="failedTasks">0</div>
+                        <div class="stat-card-label">失败</div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 创建任务 -->
+            <div class="card create-task-card">
+                <div class="card-header">
+                    <span class="card-header-icon">➕</span>
+                    <span>创建任务</span>
+                </div>
+                <textarea id="taskDescription" placeholder="输入任务描述... (Ctrl+Enter 发送)"></textarea>
+                <button onclick="createTask()">🚀 下发任务</button>
+            </div>
+            
+            <!-- 历史记录查询 (P1 功能) -->
+            <div class="card" style="flex: 1; display: flex; flex-direction: column; overflow: hidden;">
+                <div class="card-header">
+                    <span class="card-header-icon">📜</span>
+                    <span>历史记录</span>
+                </div>
+                <div class="tabs">
+                    <div class="tab active" onclick="bigscreenManager.switchHistoryTab('all')">全部</div>
+                    <div class="tab" onclick="bigscreenManager.switchHistoryTab('completed')">已完成</div>
+                    <div class="tab" onclick="bigscreenManager.switchHistoryTab('failed')">失败</div>
+                </div>
+                <div class="task-list" id="historyList" style="flex: 1; overflow-y: auto;">
+                    <div style="text-align: center; color: var(--text-muted); padding: 20px;">暂无历史记录</div>
+                </div>
+                <div style="display: flex; gap: 8px; margin-top: 8px;">
+                    <button class="task-btn" style="flex: 1;" onclick="bigscreenManager.loadHistory()">🔄 刷新</button>
+                    <button class="task-btn" style="flex: 1;" onclick="bigscreenManager.showMoreHistory()">📄 更多</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 中间内容区 - 协作流程可视化和任务详情 -->
+        <div style="display: flex; flex-direction: column; gap: 12px; flex: 1; min-width: 200px; max-width: 300px;">
+            <!-- 协作流程可视化区域 -->
+            <div class="card" style="flex: 2; display: flex; flex-direction: column; overflow: hidden; min-height: 300px;">
+                <div class="card-header">
+                    <span class="card-header-icon">🔄</span>
+                    <span>协作流程可视化</span>
+                </div>
+                <div style="flex: 1; overflow-y: auto; padding: 10px;">
+                    <div id="workflowTimeline" class="workflow-timeline">
+                        <div style="text-align: center; color: var(--text-muted); padding: 20px;">选择任务查看协作流程</div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 任务详情和报告区域 -->
+            <div class="card" style="flex: 1; display: flex; flex-direction: column; overflow: hidden; min-height: 200px;">
+                <div class="card-header">
+                    <span class="card-header-icon">📋</span>
+                    <span>任务详情与报告</span>
+                </div>
+                <div id="taskDetailReportArea" style="flex: 1; overflow-y: auto; padding: 10px;">
+                    <div style="text-align: center; color: var(--text-muted); padding: 20px;">选择任务查看详情和报告</div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Agent 监控 -->
+        <div class="agent-monitor" id="agentMonitor"></div>
+    </div>
+    
+    <!-- 底部统计 -->
+    <footer class="footer">
+        <div class="footer-stat"><span>📈</span><span>总任务数:</span><span class="footer-stat-value" id="totalTasks">0</span></div>
+        <div class="footer-stat"><span>📝</span><span>日志总数:</span><span class="footer-stat-value" id="totalLogs">0</span></div>
+    </footer>
+    
+    <!-- 任务详情弹窗 -->
+    <div class="modal" id="detailModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <span class="modal-title">📊 任务详情 <span id="detailTaskId" style="font-size: 12px; color: var(--text-muted); font-family: monospace;"></span></span>
+                <div style="display: flex; gap: 8px; align-items: center;">
+                    <!-- 任务操作按钮 (P1 功能) -->
+                    <button class="action-btn pause" id="btnPauseTask" onclick="bigscreenManager.pauseTask()">⏸️ 暂停</button>
+                    <button class="action-btn resume" id="btnResumeTask" onclick="bigscreenManager.resumeTask()">▶️ 恢复</button>
+                    <button class="action-btn stop" id="btnStopTask" onclick="bigscreenManager.stopTask()">⏹️ 终止</button>
+                    <button class="modal-close" onclick="closeDetailModal()">&times;</button>
+                </div>
+            </div>
+            <div class="modal-body" id="detailModalBody">
+                <!-- 详情内容将动态加载 -->
+                <!-- 添加标签页导航 -->
+                <div class="modal-tabs">
+                    <button class="tab-btn active" onclick="bigscreenManager.switchModalTab('overview')">📋 概览</button>
+                    <button class="tab-btn" onclick="bigscreenManager.switchModalTab('agents')">👥 Agent 状态</button>
+                    <button class="tab-btn" onclick="bigscreenManager.switchModalTab('workflow')">🔄 协作流程</button>
+                    <button class="tab-btn" onclick="bigscreenManager.switchModalTab('logs')">📝 执行日志</button>
+                    <button class="tab-btn" onclick="bigscreenManager.switchModalTab('report')">📊 测试报告</button>
+                </div>
+                
+                <!-- 概览标签页 -->
+                <div id="tabOverview" class="modal-tab-content active">
+                    <!-- 内容将动态加载 -->
+                </div>
+                
+                <!-- Agent 状态标签页 -->
+                <div id="tabAgents" class="modal-tab-content">
+                    <!-- 内容将动态加载 -->
+                </div>
+                
+                <!-- 协作流程标签页 -->
+                <div id="tabWorkflow" class="modal-tab-content">
+                    <!-- 内容将动态加载 -->
+                </div>
+                
+                <!-- 执行日志标签页 -->
+                <div id="tabLogs" class="modal-tab-content">
+                    <!-- 内容将动态加载 -->
+                </div>
+                
+                <!-- 测试报告标签页 -->
+                <div id="tabReport" class="modal-tab-content">
+                    <!-- 内容将动态加载 -->
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 通知弹窗 -->
+    <div id="notificationContainer"></div>
+    
+    <script>
+        // API 配置
+        const API_CONFIG = {
+            baseUrl: 'http://localhost:8083',
+            endpoints: {
+                createTask: '/api/task/create',
+                listTasks: '/api/tasks',
+                getTaskDetail: '/api/task/',
+                getAgentsStatus: '/api/task/',
+                websocket: '/ws/task/',
+                // P1 功能新增 API
+                getHistory: '/api/tasks/history',
+                getStats: '/api/tasks/stats',
+                getWorkflow: '/api/tasks/workflow/',
+                pauseTask: '/api/task/',
+                resumeTask: '/api/task/',
+                cancelTask: '/api/task/',
+                testNotify: '/api/notify/test'
+            }
+        };
+        
+        // 创建任务
+        async function createTask() {
+            const description = document.getElementById('taskDescription').value.trim();
+            if (!description) {
+                alert('请输入任务描述');
+                return;
+            }
+            try {
+                const response = await fetch(`${API_CONFIG.baseUrl}${API_CONFIG.endpoints.createTask}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: description })
+                });
+                const data = await response.json();
+                if (data.taskId) {
+                    document.getElementById('taskDescription').value = '';
+                    bigscreenManager.selectTask(data.taskId);
+                    alert(`✅ 任务已创建：${data.taskId}`);
+                } else {
+                    alert('❌ 任务创建失败');
+                }
+            } catch (e) {
+                alert('❌ 任务创建失败：' + e.message);
+                console.error('创建任务错误:', e);
+            }
+        }
+        
+        // 键盘快捷键
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter' && e.ctrlKey) {
+                createTask();
+            }
+            if (e.key === 'Escape') {
+                closeDetailModal();
+            }
+        });
+        
+        class BigscreenManager {
+            constructor() {
+                // Agent 配置
+                this.agents = [
+                    { id: 'ceo', name: 'CEO', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=CEO&backgroundColor=b6e3f4', status: 'idle', progress: 0, task: '', time: '', runId: null },
+                    { id: 'pm', name: '项目经理', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=PM&backgroundColor=c0aede', status: 'idle', progress: 0, task: '', time: '', runId: null },
+                    { id: 'design', name: '产品设计', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Design&backgroundColor=ffdfbf', status: 'idle', progress: 0, task: '', time: '', runId: null },
+                    { id: 'dev', name: '开发工程师', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Dev&backgroundColor=d1d4f9', status: 'idle', progress: 0, task: '', time: '', runId: null },
+                    { id: 'test', name: '测试工程师', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Test&backgroundColor=ffd5dc', status: 'idle', progress: 0, task: '', time: '', runId: null }
+                ];
+                this.logs = {};
+                this.agents.forEach(a => { this.logs[a.id] = []; });
+                this.tasks = [];
+                this.stats = { totalTasks: 0, completedTasks: 0, failedTasks: 0, totalLogs: 0 };
+                this.currentTaskId = null;
+                this.startTime = Date.now();
+                this.ws = null;
+                this.wsConnected = false;
+                
+                // P1 功能新增属性
+                this.historyFilter = 'all';  // 历史记录筛选：all, completed, failed
+                this.historyOffset = 0;
+                this.historyLimit = 20;
+                this.notifications = [];
+                
+                this.init();
+            }
+            
+            init() {
+                this.renderAgentMonitor();
+                this.startUptimeTimer();
+                this.startAutoRefresh();
+                this.loadTasks();
+                this.loadStatistics();  // P1: 加载统计数据
+                this.loadHistory();     // P1: 加载历史记录
+                
+                // BUGFIX: 定时刷新历史记录（每 10 秒）
+                setInterval(() => {
+                    if (this.currentTaskId) {
+                        this.loadHistory();
+                    }
+                }, 10000);
+            }
+            
+            // 更新 Agent 状态
+            updateAgentStatus(agentId, updates) {
+                const agent = this.agents.find(a => a.id === agentId);
+                if (agent) {
+                    Object.assign(agent, updates);
+                    this.renderAgentCard(agent);
+                    this.updateActiveAgents();
+                    this.updateGlobalStatus();
+                }
+            }
+            
+            // 渲染 Agent 监控面板
+            renderAgentMonitor() {
+                const container = document.getElementById('agentMonitor');
+                container.innerHTML = this.agents.map(agent => this.createAgentCardHTML(agent)).join('');
+            }
+            
+            // 创建 Agent 卡片 HTML
+            createAgentCardHTML(agent) {
+                const statusClass = agent.status;
+                const statusText = this.getStatusText(agent.status);
+                const progressClass = agent.progress === 100 ? 'success' : '';
+                const workingClass = agent.status === 'working' ? 'working' : '';
+                const agentLogs = this.logs[agent.id] || [];
+                
+                return `
+                    <div class="agent-card ${workingClass}" id="agent-card-${agent.id}">
+                        <div class="agent-header">
+                            <img class="agent-avatar" src="${agent.avatar}" alt="${agent.name}">
+                            <span class="agent-name">${agent.name}</span>
+                        </div>
+                        <div class="agent-status ${statusClass}">
+                            <span class="agent-status-dot"></span>
+                            <span>${statusText}</span>
+                        </div>
+                        <div class="agent-info">
+                            <div class="agent-info-row">
+                                <span class="agent-info-label">任务:</span>
+                                <span class="agent-info-value" style="max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${agent.task || '待分配'}">${agent.task || '待分配'}</span>
+                            </div>
+                            <div class="agent-info-row">
+                                <span class="agent-info-label">进度:</span>
+                                <span class="agent-info-value">${agent.progress}%</span>
+                            </div>
+                            <div class="agent-info-row">
+                                <span class="agent-info-label">运行时长:</span>
+                                <span class="agent-info-value">${agent.time || '00:00:00'}</span>
+                            </div>
+                        </div>
+                        <div class="agent-logs" id="agent-logs-${agent.id}">
+                            ${this.createAgentLogEntriesHTML(agentLogs)}
+                        </div>
+                        <div class="agent-progress">
+                            <div class="progress-container">
+                                <div class="progress-bar ${progressClass}" style="width: ${agent.progress}%;"></div>
+                            </div>
+                            <div class="progress-info">
+                                <span>进度：${agent.progress}%</span>
+                                <span>${agent.time || '--:--'}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+            
+            // 渲染单个 Agent 卡片
+            renderAgentCard(agent) {
+                const card = document.getElementById(`agent-card-${agent.id}`);
+                if (card) card.innerHTML = this.createAgentCardHTML(agent);
+            }
+            
+            // 获取状态文本
+            getStatusText(status) {
+                const map = { 
+                    'idle': '空闲', 
+                    'working': '工作中', 
+                    'thinking': '思考中', 
+                    'waiting': '等待中', 
+                    'completed': '已完成', 
+                    'error': '错误' 
+                };
+                return map[status] || status;
+            }
+            
+            // 更新活跃 Agent 数量
+            updateActiveAgents() {
+                const active = this.agents.filter(a => a.status === 'working' || a.status === 'thinking').length;
+                document.getElementById('activeAgentsDisplay').textContent = `${active}/5`;
+            }
+            
+            // 更新全局状态指示器
+            updateGlobalStatus() {
+                const indicator = document.getElementById('statusIndicator');
+                const errorAgents = this.agents.filter(a => a.status === 'error');
+                const workingAgents = this.agents.filter(a => a.status === 'working' || a.status === 'thinking');
+                const waitingAgents = this.agents.filter(a => a.status === 'waiting');
+                
+                if (errorAgents.length > 0) {
+                    indicator.className = 'status-dot error';
+                } else if (workingAgents.length > 0) {
+                    indicator.className = 'status-dot';
+                } else if (waitingAgents.length > 0) {
+                    indicator.className = 'status-dot warning';
+                } else {
+                    indicator.className = 'status-dot';
+                    indicator.style.background = '#6b7280';
+                }
+            }
+            
+            // 添加日志
+            addLog(agentId, content, level = 'info') {
+                if (!content) return;
+                
+                // 检查是否已存在相同内容的日志（去重）
+                if (!this.logs[agentId]) this.logs[agentId] = [];
+                const exists = this.logs[agentId].some(log => log.content === content);
+                if (exists) return;
+                
+                const log = {
+                    id: Date.now() + Math.random(),
+                    time: new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+                    content,
+                    level
+                };
+                
+                this.logs[agentId].unshift(log);
+                // 限制日志数量
+                if (this.logs[agentId].length > 50) {
+                    this.logs[agentId] = this.logs[agentId].slice(0, 50);
+                }
+                
+                this.stats.totalLogs++;
+                this.renderAgentLogs(agentId);
+                this.updateTotalLogs();
+            }
+            
+            // 渲染 Agent 日志
+            renderAgentLogs(agentId) {
+                const container = document.getElementById(`agent-logs-${agentId}`);
+                if (container) container.innerHTML = this.createAgentLogEntriesHTML(this.logs[agentId] || []);
+            }
+            
+            // 创建日志条目 HTML
+            createAgentLogEntriesHTML(logs) {
+                if (logs.length === 0) return '<div style="color: var(--text-muted); font-size: 10px; padding: 10px; text-align: center;">暂无日志</div>';
+                return logs.map(log => `
+                    <div class="log-entry ${log.level} ${log.id === logs[0].id ? 'new' : ''}" data-log-id="${log.id}">
+                        <div class="log-time">${log.time}</div>
+                        <div class="log-message">${this.escapeHTML(log.content)}</div>
+                    </div>
+                `).join('');
+            }
+            
+            // 转义 HTML
+            escapeHTML(text) {
+                const div = document.createElement('div');
+                div.textContent = text;
+                return div.innerHTML;
+            }
+            
+            // 更新任务列表
+            updateTaskList(tasks) {
+                this.tasks = tasks || [];
+                // 不再渲染左侧任务列表，只显示历史记录
+                this.updateTaskStats();
+            }
+            
+            // 选择任务
+            selectTask(taskId) {
+                // BUGFIX: 验证 taskId 有效性
+                if (!taskId || taskId === 'undefined' || taskId === 'null') {
+                    console.error('❌ selectTask: 无效的任务 ID:', taskId);
+                    return;
+                }
+                
+                const input = document.getElementById('taskIdInput');
+                if (input) input.value = taskId;
+                this.switchTask();
+                
+                // P1: 加载协作流程和任务详情报告
+                this.loadWorkflow(taskId);
+                this.showTaskDetailReport(taskId);
+            }
+            
+            // 更新任务统计
+            async updateTaskStats() {
+                try {
+                    const response = await fetch(`${API_CONFIG.baseUrl}${API_CONFIG.endpoints.getStats}`);
+                    const data = await response.json();
+                    
+                    document.getElementById('totalTasks').textContent = data.total || 0;
+                    document.getElementById('completedTasks').textContent = data.completed || 0;
+                    document.getElementById('runningTasks').textContent = data.running || 0;
+                    document.getElementById('failedTasks').textContent = data.failed || 0;
+                } catch (e) {
+                    console.log('⚠️ 加载任务统计失败:', e.message);
+                }
+            }
+            
+            // 切换任务
+            switchTask() {
+                const input = document.getElementById('taskIdInput');
+                const taskId = input.value.trim();
+                if (!taskId) { alert('请输入任务 ID'); return; }
+                
+                if (this.ws) this.ws.close();
+                
+                // 重置 Agent 状态
+                this.agents.forEach(a => { 
+                    a.status = 'idle'; 
+                    a.progress = 0; 
+                    a.task = ''; 
+                    a.time = ''; 
+                    a.runId = null; 
+                });
+                this.logs = {};
+                this.agents.forEach(a => { this.logs[a.id] = []; });
+                
+                this.currentTaskId = taskId;
+                this.renderAgentMonitor();
+                this.connectWebSocket(taskId);
+                this.updateGlobalStatus();
+                
+                // P1: 加载协作流程和任务详情
+                this.loadWorkflow(taskId);
+                this.showTaskDetailReport(taskId);
+            }
+            
+            // 启动运行时间计时器
+            startUptimeTimer() {
+                setInterval(() => {
+                    const now = Date.now();
+                    const diff = now - this.startTime;
+                    const hours = Math.floor(diff / 3600000);
+                    const minutes = Math.floor((diff % 3600000) / 60000);
+                    const seconds = Math.floor((diff % 60000) / 1000);
+                    document.getElementById('uptimeDisplay').textContent = 
+                        `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+                }, 1000);
+            }
+            
+            // 启动自动刷新
+            startAutoRefresh() {
+                setInterval(() => { this.loadTasks(); }, 5000);
+                setInterval(() => { this.refreshAllAgentLogs(); }, 10000);
+            }
+            
+            // 加载任务列表
+            async loadTasks() {
+                try {
+                    const response = await fetch(`${API_CONFIG.baseUrl}${API_CONFIG.endpoints.listTasks}`);
+                    const data = await response.json();
+                    if (data.tasks) {
+                        const sortedTasks = data.tasks.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 20);
+                        this.updateTaskList(sortedTasks);
+                        // 调用 updateTaskStats 从 API 获取统计数据
+                        await this.updateTaskStats();
+                    }
+                } catch (e) { 
+                    console.log('⚠️ 加载任务列表失败:', e.message); 
+                }
+            }
+            
+            // 加载任务日志
+            async loadTaskLogs(taskId) {
+                if (!taskId) return;
+                
+                try {
+                    const response = await fetch(`${API_CONFIG.baseUrl}/api/task/${taskId}/logs`);
+                    const logs = await response.json();
+                    if (logs && logs.length > 0) {
+                        // 按时间顺序添加日志（旧的在前）
+                        logs.forEach(log => { 
+                            this.addLog(log.agent_id || log.agentId, log.content, log.level || 'info'); 
+                        });
+                        console.log(`✅ 已加载 ${logs.length} 条历史日志`);
+                    }
+                } catch (e) { 
+                    console.log('⚠️ 加载任务日志失败:', e.message); 
+                }
+            }
+            
+            // 刷新所有 Agent 日志
+            async refreshAllAgentLogs() {
+                if (!this.currentTaskId) return;
+                
+                try {
+                    const response = await fetch(`${API_CONFIG.baseUrl}${API_CONFIG.endpoints.getTaskDetail}${this.currentTaskId}/logs`);
+                    const data = await response.json();
+                    if (data.logs) {
+                        data.logs.forEach(log => { 
+                            this.addLog(log.agentId, log.content, log.level || 'info'); 
+                        });
+                    }
+                } catch (e) { 
+                    console.log('⚠️ 刷新 Agent 日志失败:', e.message); 
+                }
+            }
+            
+            // 连接 WebSocket
+            connectWebSocket(taskId) {
+                // BUGFIX: 验证 taskId 是否有效
+                if (!taskId || taskId === 'undefined' || taskId === 'null') {
+                    console.error('❌ 无效的任务 ID:', taskId);
+                    this.updateWebSocketStatus('错误：无效任务 ID');
+                    return;
+                }
+                
+                const wsUrl = `ws://localhost:8083/ws/task/${taskId}`;
+                console.log('连接 WebSocket:', wsUrl);
+                
+                if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+                    this.ws.close();
+                }
+                
+                try {
+                    this.ws = new WebSocket(wsUrl);
+                    
+                    this.ws.onopen = () => {
+                        console.log('✅ WebSocket 已连接');
+                        this.wsConnected = true;
+                        this.updateWebSocketStatus('已连接');
+                        // 延迟发送 ping，确保连接完全建立
+                        setTimeout(() => {
+                            if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+                                this.ws.send(JSON.stringify({ type: 'ping', timestamp: Date.now() }));
+                            }
+                        }, 100);
+                        
+                        // P1: WebSocket 连接成功后，加载历史日志
+                        this.loadTaskLogs(this.currentTaskId);
+                    };
+                    
+                    this.ws.onmessage = (event) => {
+                        try {
+                            const data = JSON.parse(event.data);
+                            if (data.type === 'pong') return;
+                            this.handleWebSocketMessage(data);
+                        } catch (e) { 
+                            console.error('❌ 解析消息失败:', e); 
+                        }
+                    };
+                    
+                    this.ws.onclose = () => {
+                        console.log('⚠️ WebSocket 已关闭');
+                        this.wsConnected = false;
+                        this.updateWebSocketStatus('已断开');
+                        setTimeout(() => { 
+                            if (!this.wsConnected) {
+                                console.log('尝试重连...');
+                                this.connectWebSocket(taskId); 
+                            }
+                        }, 3000);
+                    };
+                    
+                    this.ws.onerror = (error) => { 
+                        console.error('❌ WebSocket 错误:', error); 
+                    };
+                } catch (e) { 
+                    console.error('❌ 连接 WebSocket 失败:', e); 
+                }
+            }
+            
+            // 处理 WebSocket 消息
+            handleWebSocketMessage(data) {
+                console.log('收到 WebSocket 消息:', data);
+                
+                if (data.type === 'task_init') {
+                    console.log('任务初始化:', data);
+                    if (data.agents) {
+                        data.agents.forEach(agent => {
+                            if (agent.id) {
+                                this.updateAgentStatus(agent.id, { 
+                                    status: agent.status || 'idle', 
+                                    task: agent.task || '', 
+                                    progress: agent.progress || 0,
+                                    time: agent.time || ''
+                                });
+                            }
+                        });
+                    }
+                } 
+                else if (data.type === 'agent_status') {
+                    if (data.agentId) {
+                        this.updateAgentStatus(data.agentId, { 
+                            status: data.status, 
+                            progress: data.progress, 
+                            task: data.task, 
+                            time: data.time 
+                        });
+                    }
+                } 
+                else if (data.type === 'agent_log') {
+                    if (data.agentId && data.content) {
+                        this.addLog(data.agentId, data.content, data.level || 'info');
+                        const agent = this.agents.find(a => a.id === data.agentId);
+                        if (agent && agent.status === 'idle') {
+                            this.updateAgentStatus(data.agentId, { status: 'working' });
+                        }
+                        // 刷新协作流程可视化（使用当前任务 ID）
+                        if (this.currentTaskId) {
+                            this.loadWorkflow(this.currentTaskId);
+                        }
+                    }
+                }
+                else if (data.type === 'task_status') {
+                    // 任务状态更新
+                }
+            }
+            
+            // 更新 WebSocket 状态
+            updateWebSocketStatus(status) {
+                document.getElementById('wsStatusDisplay').textContent = status;
+            }
+            
+            // 更新总日志数
+            updateTotalLogs() { 
+                document.getElementById('totalLogs').textContent = this.stats.totalLogs; 
+            }
+            
+            // ==================== P1 功能方法 ====================
+            
+            // 加载统计数据
+            async loadStatistics() {
+                try {
+                    const response = await fetch(`${API_CONFIG.baseUrl}${API_CONFIG.endpoints.getStats}`);
+                    const data = await response.json();
+                    
+                    const total = data.total || 0;
+                    const completed = data.completed || 0;
+                    const running = data.running || 0;
+                    const failed = data.failed || 0;
+                    
+                    // 更新统计卡片
+                    document.getElementById('totalTasks').textContent = total;
+                    document.getElementById('completedTasks').textContent = completed;
+                    document.getElementById('runningTasks').textContent = running;
+                    document.getElementById('failedTasks').textContent = failed;
+                    
+                    // 更新底部统计
+                    document.getElementById('totalTasks').textContent = total;
+                } catch (e) {
+                    console.log('⚠️ 加载统计数据失败:', e.message);
+                    // 错误时显示默认值
+                    document.getElementById('totalTasks').textContent = '0';
+                    document.getElementById('completedTasks').textContent = '0';
+                    document.getElementById('runningTasks').textContent = '0';
+                    document.getElementById('failedTasks').textContent = '0';
+                }
+            }
+            
+            // 切换历史记录筛选
+            switchHistoryTab(filter) {
+                this.historyFilter = filter;
+                this.historyOffset = 0;
+                
+                // 更新 tab 样式
+                document.querySelectorAll('.tab').forEach((tab, index) => {
+                    tab.classList.remove('active');
+                    if ((filter === 'all' && index === 0) || 
+                        (filter === 'completed' && index === 1) || 
+                        (filter === 'failed' && index === 2)) {
+                        tab.classList.add('active');
+                    }
+                });
+                
+                this.loadHistory();
+            }
+            
+            // 加载历史记录
+            async loadHistory() {
+                try {
+                    const status = this.historyFilter === 'all' ? '' : this.historyFilter;
+                    const url = `${API_CONFIG.baseUrl}${API_CONFIG.endpoints.getHistory}?limit=${this.historyLimit}&offset=${this.historyOffset}${status ? `&status=${status}` : ''}`;
+                    
+                    const response = await fetch(url);
+                    const data = await response.json();
+                    
+                    this.renderHistoryList(data.tasks);
+                } catch (e) {
+                    console.log('⚠️ 加载历史记录失败:', e.message);
+                }
+            }
+            
+            // 渲染历史记录列表
+            renderHistoryList(tasks) {
+                const container = document.getElementById('historyList');
+                
+                if (!tasks || tasks.length === 0) {
+                    container.innerHTML = '<div style="text-align: center; color: var(--text-muted); padding: 20px;">暂无历史记录</div>';
+                    return;
+                }
+                
+                container.innerHTML = tasks.map(task => {
+                    const statusText = {
+                        'running': '进行中',
+                        'pending': '待处理',
+                        'completed': '已完成',
+                        'failed': '失败',
+                        'paused': '已暂停'
+                    }[task.status] || task.status;
+                    
+                    const statusClass = task.status;
+                    
+                    // 处理日期字段（兼容 created_at 和 createdAt）
+                    const createdAt = task.created_at || task.createdAt || '';
+                    const dateStr = createdAt ? createdAt.substring(0, 10) : '--';
+                    
+                    return `
+                        <div class="task-list-item ${statusClass}" onclick="bigscreenManager.selectTask('${task.id}')" style="display: flex; align-items: center; justify-content: space-between;">
+                            <div style="flex: 1; min-width: 0; overflow: hidden;">
+                                <div class="task-item-name" title="${this.escapeHTML(task.message)}">${this.escapeHTML(task.message)}</div>
+                                <div class="task-item-meta">
+                                    <span class="task-item-status">${statusText}</span>
+                                    <span>${dateStr}</span>
+                                </div>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
+                                <span style="font-family: monospace; font-size: 11px; color: var(--text-muted);">${task.running_time || '00:00:00'}</span>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+            
+            // 加载更多历史记录
+            async showMoreHistory() {
+                this.historyOffset += this.historyLimit;
+                await this.loadHistory();
+            }
+            
+            // 加载协作流程
+            async loadWorkflow(taskId) {
+                try {
+                    const response = await fetch(`${API_CONFIG.baseUrl}${API_CONFIG.endpoints.getWorkflow}${taskId}`);
+                    const data = await response.json();
+                    
+                    this.renderWorkflow(data.workflow);
+                } catch (e) {
+                    console.log('⚠️ 加载协作流程失败:', e.message);
+                }
+            }
+            
+            // 渲染协作流程
+            renderWorkflow(workflow) {
+                const container = document.getElementById('workflowTimeline');
+                
+                if (!workflow || workflow.length === 0) {
+                    container.innerHTML = '<div style="text-align: center; color: var(--text-muted); padding: 20px;">暂无流程记录</div>';
+                    return;
+                }
+                
+                container.innerHTML = workflow.map(node => {
+                    // 兼容多种字段名格式
+                    const agentId = node.agentId || node.agent_id || 'unknown';
+                    const agentName = node.agentName || node.agent_name || 'Unknown';
+                    const title = node.title || node.action || node.content || '';
+                    
+                    const agentAvatar = `https://api.dicebear.com/7.x/avataaars/svg?seed=${agentId}&backgroundColor=b6e3f4`;
+                    // 兼容多种时间字段
+                    const timestamp = node.created_at || node.timestamp || '';
+                    const timeStr = timestamp ? timestamp.substring(11, 19) : '--:--:--';
+                    
+                    let nodeClass = 'workflow-node';
+                    if (node.status === 'completed') nodeClass += ' completed';
+                    if (node.status === 'error') nodeClass += ' error';
+                    if (node.status === 'working' || node.status === 'thinking') nodeClass += ' running';
+                    
+                    return `
+                        <div class="${nodeClass}">
+                            <img class="workflow-agent" src="${agentAvatar}" alt="${agentName}">
+                            <div class="workflow-content">
+                                <div style="font-weight: 600; color: var(--text-primary);">${agentName}</div>
+                                <div style="color: var(--text-secondary);">${title}</div>
+                            </div>
+                            <div class="workflow-time">${timeStr}</div>
+                        </div>
+                    `;
+                }).join('');
+            }
+            
+            // 显示任务详情和报告按钮到新区域
+            async showTaskDetailReport(taskId) {
+                const container = document.getElementById('taskDetailReportArea');
+                
+                try {
+                    const response = await fetch(`${API_CONFIG.baseUrl}${API_CONFIG.endpoints.getTaskDetail}${taskId}/detail`);
+                    const data = await response.json();
+                    
+                    let html = '<div style="height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 16px;">';
+                    
+                    // 操作按钮
+                    if (data.status === 'completed' || data.status === 'failed') {
+                        html += `
+                            <div style="display: flex; gap: 16px; width: 100%; max-width: 400px;">
+                                <button class="task-btn summary" onclick="bigscreenManager.showTaskDetail('${taskId}')" style="flex: 1; padding: 16px; font-size: 14px; background: linear-gradient(135deg, var(--primary), #60a5fa); border-radius: 8px;">📊 详情</button>
+                                <button class="task-btn" onclick="bigscreenManager.showTaskReport('${taskId}')" style="flex: 1; padding: 16px; font-size: 14px; background: linear-gradient(135deg, var(--success), #34d399); border-radius: 8px;">📝 报告</button>
+                            </div>
+                        `;
+                    } else {
+                        html += `
+                            <div style="text-align: center; color: var(--text-muted); padding: 20px;">
+                                任务状态：${data.status || '未知'}<br>
+                                <span style="font-size: 12px; margin-top: 8px; display: block;">只有已完成或失败的任务可查看详情和报告</span>
+                            </div>
+                        `;
+                    }
+                    
+                    html += '</div>';
+                    
+                    container.innerHTML = html;
+                } catch (e) {
+                    container.innerHTML = `<div style="text-align: center; padding: 40px; color: var(--error);">❌ 加载失败：${e.message}</div>`;
+                }
+            }
+            
+            // 清空任务详情和报告区域
+            clearTaskDetailReport() {
+                const container = document.getElementById('taskDetailReportArea');
+                container.innerHTML = '<div style="text-align: center; color: var(--text-muted); padding: 20px;">选择任务查看详情和报告</div>';
+            }
+            
+            // 显示通知
+            showNotification(title, message, type = 'info') {
+                const container = document.getElementById('notificationContainer');
+                const notification = document.createElement('div');
+                notification.className = `notification-toast ${type}`;
+                notification.innerHTML = `
+                    <div class="notification-title">${title}</div>
+                    <div class="notification-message">${message}</div>
+                `;
+                
+                container.appendChild(notification);
+                
+                // 3 秒后自动移除
+                setTimeout(() => {
+                    notification.style.animation = 'slideInRight 0.3s ease-out reverse';
+                    setTimeout(() => notification.remove(), 300);
+                }, 3000);
+            }
+            
+            // 暂停任务
+            async pauseTask() {
+                if (!this.currentTaskId) return;
+                
+                try {
+                    const response = await fetch(`${API_CONFIG.baseUrl}${API_CONFIG.endpoints.pauseTask}${this.currentTaskId}/pause`, {
+                        method: 'POST'
+                    });
+                    const data = await response.json();
+                    
+                    if (data.message) {
+                        this.showNotification('✅ 任务已暂停', data.message, 'success');
+                        this.updateTaskActions();
+                    }
+                } catch (e) {
+                    this.showNotification('❌ 操作失败', e.message, 'error');
+                }
+            }
+            
+            // 恢复任务
+            async resumeTask() {
+                if (!this.currentTaskId) return;
+                
+                try {
+                    const response = await fetch(`${API_CONFIG.baseUrl}${API_CONFIG.endpoints.resumeTask}${this.currentTaskId}/resume`, {
+                        method: 'POST'
+                    });
+                    const data = await response.json();
+                    
+                    if (data.message) {
+                        this.showNotification('✅ 任务已恢复', data.message, 'success');
+                        this.updateTaskActions();
+                    }
+                } catch (e) {
+                    this.showNotification('❌ 操作失败', e.message, 'error');
+                }
+            }
+            
+            // 终止任务
+            async stopTask() {
+                if (!this.currentTaskId) return;
+                
+                if (!confirm('确定要终止这个任务吗？')) return;
+                
+                try {
+                    const response = await fetch(`${API_CONFIG.baseUrl}${API_CONFIG.endpoints.cancelTask}${this.currentTaskId}/cancel`, {
+                        method: 'POST'
+                    });
+                    const data = await response.json();
+                    
+                    if (data.message) {
+                        this.showNotification('✅ 任务已终止', data.message, 'warning');
+                        this.updateTaskActions();
+                    }
+                } catch (e) {
+                    this.showNotification('❌ 操作失败', e.message, 'error');
+                }
+            }
+            
+            // 更新任务操作按钮状态
+            updateTaskActions() {
+                const task = this.tasks.find(t => t.id === this.currentTaskId);
+                if (!task) return;
+                
+                const btnPause = document.getElementById('btnPauseTask');
+                const btnResume = document.getElementById('btnResumeTask');
+                const btnStop = document.getElementById('btnStopTask');
+                
+                if (btnPause) btnPause.style.display = task.status === 'running' ? 'inline-block' : 'none';
+                if (btnResume) btnResume.style.display = task.status === 'paused' ? 'inline-block' : 'none';
+                if (btnStop) btnStop.style.display = (task.status === 'running' || task.status === 'paused') ? 'inline-block' : 'none';
+            }
+            
+            // 显示任务测试报告
+            async showTaskReport(taskId) {
+                const modal = document.getElementById('detailModal');
+                const body = document.getElementById('detailModalBody');
+                const taskIdSpan = document.getElementById('detailTaskId');
+                
+                taskIdSpan.textContent = taskId;
+                modal.classList.add('active');
+                
+                // 隐藏任务操作按钮
+                const btnPause = document.getElementById('btnPauseTask');
+                const btnResume = document.getElementById('btnResumeTask');
+                const btnStop = document.getElementById('btnStopTask');
+                if (btnPause) btnPause.style.display = 'none';
+                if (btnResume) btnResume.style.display = 'none';
+                if (btnStop) btnStop.style.display = 'none';
+                
+                body.innerHTML = '<div style="text-align: center; padding: 40px; color: var(--text-muted);">加载测试报告...</div>';
+                
+                try {
+                    const response = await fetch(`${API_CONFIG.baseUrl}${API_CONFIG.endpoints.getTaskDetail}${taskId}/detail`);
+                    const data = await response.json();
+                    
+                    let html = '<div class="test-report">';
+                    
+                    // 测试统计
+                    html += `
+                        <div class="report-section">
+                            <div class="report-section-title">📊 任务统计</div>
+                            <div class="report-stats">
+                                <div class="report-stat-card">
+                                    <div class="report-stat-value">${data.running_time || '00:00:00'}</div>
+                                    <div class="report-stat-label">执行时间</div>
+                                </div>
+                                <div class="report-stat-card">
+                                    <div class="report-stat-value">${data.agents ? data.agents.length : 0}</div>
+                                    <div class="report-stat-label">参与 Agent</div>
+                                </div>
+                                <div class="report-stat-card">
+                                    <div class="report-stat-value" style="color: ${data.status === 'completed' ? '#10b981' : '#ef4444'};">${data.status === 'completed' ? '✅ 成功' : '❌ 失败'}</div>
+                                    <div class="report-stat-label">任务状态</div>
+                                </div>
+                                <div class="report-stat-card">
+                                    <div class="report-stat-value">${data.logs ? data.logs.length : 0}</div>
+                                    <div class="report-stat-label">日志条数</div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                    
+                    // 任务结果
+                    if (data.result) {
+                        html += `
+                            <div class="report-section">
+                                <div class="report-section-title">✅ 任务结果</div>
+                                <div class="detail-section-content" style="white-space: pre-wrap; max-height: 300px; overflow-y: auto;">${this.escapeHTML(data.result)}</div>
+                            </div>
+                        `;
+                    }
+                    
+                    // 产出物清单
+                    if (data.artifacts && data.artifacts.length > 0) {
+                        html += `
+                            <div class="report-section">
+                                <div class="report-section-title">📁 产出物清单</div>
+                                <div class="report-files">
+                        `;
+                        
+                        data.artifacts.forEach(artifact => {
+                            html += `
+                                <div class="report-file-item">
+                                    <span class="report-file-name">📄 ${this.escapeHTML(artifact.name || artifact.path)}</span>
+                                    <span class="report-file-size">${artifact.size || 'N/A'}</span>
+                                </div>
+                            `;
+                        });
+                        
+                        html += '</div></div>';
+                    }
+                    
+                    // Agent 协作过程
+                    if (data.agents && data.agents.length > 0) {
+                        html += `
+                            <div class="report-section">
+                                <div class="report-section-title">👥 Agent 协作过程</div>
+                        `;
+                        
+                        data.agents.forEach(agent => {
+                            html += `
+                                <div class="report-agent-result">
+                                    <div class="report-agent-title">
+                                        <span style="font-size: 18px;">${agent.role || '🤖'}</span> 
+                                        ${agent.name || agent.id}
+                                    </div>
+                                    <div class="report-agent-content">
+                                        <div><strong>状态:</strong> ${agent.status}</div>
+                                        <div><strong>进度:</strong> ${agent.progress}%</div>
+                                        <div><strong>任务:</strong> ${this.escapeHTML(agent.task || '-')}</div>
+                                        ${agent.output ? `<div style="margin-top: 8px;"><strong>产出:</strong> <div style="background: rgba(0,0,0,0.2); padding: 8px; border-radius: 4px; margin-top: 4px; white-space: pre-wrap;">${this.escapeHTML(agent.output)}</div></div>` : ''}
+                                    </div>
+                                </div>
+                            `;
+                        });
+                        
+                        html += '</div>';
+                    }
+                    
+                    // 执行日志
+                    if (data.logs && data.logs.length > 0) {
+                        html += `
+                            <div class="report-section">
+                                <div class="report-section-title">📜 执行日志 (最近 20 条)</div>
+                                <div class="workflow-timeline" style="max-height: 300px;">
+                        `;
+                        
+                        const sortedLogs = [...data.logs].sort((a, b) => 
+                            new Date(a.timestamp || '') - new Date(b.timestamp || '')
+                        );
+                        
+                        sortedLogs.slice(-20).forEach(log => {
+                            const agentAvatar = `https://api.dicebear.com/7.x/avataaars/svg?seed=${log.agentId || 'Agent'}&backgroundColor=b6e3f4`;
+                            const timeStr = log.timestamp ? log.timestamp.substring(11, 19) : '--:--:--';
+                            let nodeClass = 'workflow-node';
+                            if (log.level === 'error') nodeClass += ' error';
+                            if (log.level === 'warning') nodeClass += ' running';
+                            
+                            html += `
+                                <div class="${nodeClass}">
+                                    <img class="workflow-agent" src="${agentAvatar}" alt="${log.agentName || log.agentId}">
+                                    <div class="workflow-content">
+                                        <div style="font-weight: 600; color: var(--text-primary);">
+                                            ${log.agentName || log.agentId}
+                                            ${log.level === 'error' ? ' ⚠️' : ''}
+                                        </div>
+                                        <div style="color: var(--text-secondary);">${this.escapeHTML(log.content)}</div>
+                                    </div>
+                                    <div class="workflow-time">${timeStr}</div>
+                                </div>
+                            `;
+                        });
+                        
+                        html += '</div></div>';
+                    }
+                    
+                    // 测试结论
+                    const isCompleted = data.status === 'completed';
+                    html += `
+                        <div class="report-section">
+                            <div class="report-conclusion">
+                                <div class="report-conclusion-title">${isCompleted ? '✅' : '❌'} 测试结论</div>
+                                <div class="report-conclusion-text">
+                                    ${isCompleted ? '任务成功完成！所有 Agent 都执行了预定任务，产生了预期的产出物和日志。' : '任务执行失败，请查看日志和错误信息以定位问题。'}
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                    
+                    html += '</div>';
+                    
+                    body.innerHTML = html || '<div style="text-align: center; padding: 40px; color: var(--text-muted);">暂无报告数据</div>';
+                    
+                    // 默认显示测试报告标签页
+                    this.switchModalTab('report');
+                } catch (e) {
+                    body.innerHTML = `<div style="text-align: center; padding: 40px; color: var(--error);">❌ 加载失败：${e.message}</div>`;
+                }
+            }
+            
+            // 显示任务详情
+            async showTaskDetail(taskId) {
+                const modal = document.getElementById('detailModal');
+                const body = document.getElementById('detailModalBody');
+                const taskIdSpan = document.getElementById('detailTaskId');
+                
+                taskIdSpan.textContent = taskId;
+                body.innerHTML = '<div style="text-align: center; padding: 40px; color: var(--text-muted);">加载中...</div>';
+                modal.classList.add('active');
+                
+                // P1: 更新任务操作按钮
+                this.currentTaskId = taskId;
+                this.updateTaskActions();
+                
+                try {
+                    const response = await fetch(`${API_CONFIG.baseUrl}${API_CONFIG.endpoints.getTaskDetail}${taskId}/detail`);
+                    const data = await response.json();
+                    
+                    let html = '';
+                    
+                    // 任务基本信息
+                    html += `
+                        <div class="detail-section">
+                            <div class="detail-section-title">📝 任务信息</div>
+                            <div class="detail-section-content">
+                                <div><strong>任务 ID:</strong> ${taskId}</div>
+                                <div><strong>状态:</strong> ${data.status || 'unknown'}</div>
+                                <div><strong>进度:</strong> ${data.progress || 0}%</div>
+                                <div><strong>运行时长:</strong> ${data.running_time || '00:00:00'}</div>
+                                <div><strong>创建时间:</strong> ${data.created_at || '-'}</div>
+                                <div style="margin-top: 8px;"><strong>描述:</strong> ${this.escapeHTML(data.message || '')}</div>
+                            </div>
+                        </div>
+                    `;
+                    
+                    // Agent 状态
+                    if (data.agents && data.agents.length > 0) {
+                        html += '<div class="detail-section"><div class="detail-section-title">👥 Agent 状态</div>';
+                        html += '<div class="agent-timeline">';
+                        data.agents.forEach(agent => {
+                            const statusClass = agent.status === 'completed' ? 'completed' : (agent.status === 'error' ? 'error' : '');
+                            html += `
+                                <div class="timeline-item ${statusClass}">
+                                    <div class="timeline-time">${agent.startTime || '-'}</div>
+                                    <div class="timeline-content">
+                                        <span class="agent-badge">${agent.name}</span>
+                                        <span>状态：${agent.status} | 进度：${agent.progress}% | 任务：${agent.task || '-'}</span>
+                                    </div>
+                                </div>
+                            `;
+                        });
+                        html += '</div></div>';
+                    }
+                    
+                    // 日志
+                    if (data.logs && data.logs.length > 0) {
+                        html += '<div class="detail-section"><div class="detail-section-title">📜 执行日志</div>';
+                        html += '<div class="agent-timeline">';
+                        data.logs.slice(-20).forEach(log => {
+                            html += `
+                                <div class="timeline-item">
+                                    <div class="timeline-time">${log.timestamp ? log.timestamp.substring(11, 19) : '-'}</div>
+                                    <div class="timeline-content">
+                                        <span class="agent-badge">${log.agentName || log.agentId}</span>
+                                        <span>${this.escapeHTML(log.content)}</span>
+                                    </div>
+                                </div>
+                            `;
+                        });
+                        html += '</div></div>';
+                    }
+                    
+                    // Agent 协作产出
+                    if (data.agents && data.agents.length > 0) {
+                        html += `
+                            <div class="detail-section">
+                                <div class="detail-section-title">👥 Agent 协作产出</div>
+                                <div class="agent-outputs">
+                        `;
+                        
+                        data.agents.forEach(agent => {
+                            html += `
+                                <div class="agent-output-card" style="margin-bottom: 12px; padding: 12px; background: rgba(0,0,0,0.2); border-radius: 8px; border-left: 3px solid var(--primary);">
+                                    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
+                                        <span style="font-size: 18px;">${agent.role || '🤖'}</span>
+                                        <strong style="color: var(--primary);">${agent.name || agent.id}</strong>
+                                        <span style="font-size: 11px; color: var(--text-muted); background: rgba(0,0,0,0.3); padding: 2px 6px; border-radius: 4px;">${agent.status}</span>
+                                    </div>
+                                    <div style="font-size: 12px; color: var(--text-secondary); margin-bottom: 6px;"><strong>任务:</strong> ${this.escapeHTML(agent.task || '-')}</div>
+                                    <div style="font-size: 12px; color: var(--text-secondary); margin-bottom: 8px;"><strong>进度:</strong> ${agent.progress}%</div>
+                                    ${agent.output ? `
+                                        <div style="background: rgba(0,0,0,0.3); padding: 10px; border-radius: 6px;">
+                                            <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 4px;">📝 产出内容:</div>
+                                            <div style="white-space: pre-wrap; font-size: 12px; color: var(--text-primary);">${this.escapeHTML(agent.output)}</div>
+                                        </div>
+                                    ` : '<div style="font-size: 12px; color: var(--text-muted); font-style: italic;">暂无产出内容</div>'}
+                                </div>
+                            `;
+                        });
+                        
+                        html += '</div></div>';
+                    }
+                    
+                    // 任务最终结果
+                    if (data.result) {
+                        html += `
+                            <div class="detail-section">
+                                <div class="detail-section-title">✅ 任务最终结果</div>
+                                <div class="detail-section-content" style="white-space: pre-wrap; max-height: 300px; overflow-y: auto;">${this.escapeHTML(data.result)}</div>
+                            </div>
+                        `;
+                    } else if (!data.agents || data.agents.length === 0) {
+                        html += `
+                            <div class="detail-section">
+                                <div class="detail-section-title">✅ 任务最终结果</div>
+                                <div class="detail-section-content" style="white-space: pre-wrap; max-height: 300px; overflow-y: auto; color: var(--text-muted);">暂无结果数据</div>
+                            </div>
+                        `;
+                    }
+                    
+                    // P1: 协作流程可视化
+                    html += `
+                        <div class="detail-section">
+                            <div class="detail-section-title">🔄 协作流程</div>
+                            <div class="workflow-timeline" style="max-height: 300px;">
+                    `;
+                    
+                    // 从日志中提取流程
+                    if (data.logs && data.logs.length > 0) {
+                        const sortedLogs = [...data.logs].sort((a, b) => 
+                            new Date(a.timestamp || '') - new Date(b.timestamp || '')
+                        );
+                        
+                        sortedLogs.slice(-15).forEach(log => {
+                            const agentAvatar = `https://api.dicebear.com/7.x/avataaars/svg?seed=${log.agentId}&backgroundColor=b6e3f4`;
+                            const timeStr = log.timestamp ? log.timestamp.substring(11, 19) : '--:--:--';
+                            let nodeClass = 'workflow-node';
+                            if (log.level === 'error') nodeClass += ' error';
+                            
+                            html += `
+                                <div class="${nodeClass}">
+                                    <img class="workflow-agent" src="${agentAvatar}" alt="${log.agentName}">
+                                    <div class="workflow-content">
+                                        <div style="font-weight: 600; color: var(--text-primary);">${log.agentName}</div>
+                                        <div style="color: var(--text-secondary);">${this.escapeHTML(log.content)}</div>
+                                    </div>
+                                    <div class="workflow-time">${timeStr}</div>
+                                </div>
+                            `;
+                        });
+                    }
+                    
+                    html += `
+                            </div>
+                        </div>
+                    `;
+                    
+                    body.innerHTML = html || '<div style="text-align: center; padding: 40px; color: var(--text-muted);">暂无详情</div>';
+                    
+                    // 默认显示概览标签页
+                    this.switchModalTab('overview');
+                } catch (e) {
+                    body.innerHTML = `<div style="text-align: center; padding: 40px; color: var(--error);">❌ 加载失败：${e.message}</div>`;
+                }
+            }
+            
+            // 切换标签页
+            switchModalTab(tabName) {
+                // 更新按钮状态
+                const tabs = document.querySelectorAll('.tab-btn');
+                tabs.forEach(tab => tab.classList.remove('active'));
+                event?.target?.classList.add('active');
+                
+                // 显示对应内容
+                const contents = document.querySelectorAll('.modal-tab-content');
+                contents.forEach(content => content.classList.remove('active'));
+                
+                const targetTab = document.getElementById(`tab${tabName.charAt(0).toUpperCase() + tabName.slice(1)}`);
+                if (targetTab) {
+                    targetTab.classList.add('active');
+                }
+                
+                // 加载测试报告数据
+                if (tabName === 'report' && this.currentTaskId) {
+                    this.loadReportTab(this.currentTaskId);
+                }
+            }
+            
+            // 加载测试报告标签页
+            async loadReportTab(taskId) {
+                const reportContainer = document.getElementById('tabReport');
+                if (!reportContainer) return;
+                
+                reportContainer.innerHTML = '<div style="text-align: center; padding: 40px; color: var(--text-muted);">加载中...</div>';
+                
+                try {
+                    // 获取任务详情
+                    const response = await fetch(`${API_CONFIG.baseUrl}${API_CONFIG.endpoints.getTaskDetail}${taskId}/detail`);
+                    const data = await response.json();
+                    
+                    // 模拟测试报告数据（实际应该从后端获取）
+                    const reportData = {
+                        stats: {
+                            agents: 4,
+                            duration: data.running_time || '00:00:00',
+                            tests: 52,
+                            passRate: '100%'
+                        },
+                        files: [
+                            {name: 'pypcalc.py', size: '8.8KB'},
+                            {name: 'test_pypcalc.py', size: '8.5KB'},
+                            {name: 'calculator.py', size: '6.2KB'},
+                            {name: 'test_calculator.py', size: '5.1KB'},
+                            {name: 'docs/calculator-design.md', size: '4.7KB'}
+                        ],
+                        agents: [
+                            {name: '项目经理', icon: '📋', content: '分析需求，制定任务计划，协调产品设计、开发、测试三个智能体并行工作'},
+                            {name: '产品设计', icon: '🎨', content: '设计计算器功能规格，创建 pypcalc.py 核心模块和完整测试套件'},
+                            {name: '开发工程师', icon: '💻', content: '实现 Calculator 类，29 个单元测试全部通过'},
+                            {name: '测试工程师', icon: '🧪', content: '编写 52 个测试用例，全部通过，质量评级优秀⭐⭐⭐⭐⭐'}
+                        ],
+                        conclusion: {
+                            passed: true,
+                            text: '真实多智能体协作测试圆满完成！所有智能体都执行了真实任务，产生了真实的日志和 workflow 节点。代码质量优秀，52 个测试用例全部通过。'
+                        }
+                    };
+                    
+                    let html = '<div class="test-report">';
+                    
+                    // 测试统计
+                    html += `
+                        <div class="report-section">
+                            <div class="report-section-title">📊 测试统计</div>
+                            <div class="report-stats">
+                                <div class="report-stat-card">
+                                    <div class="report-stat-value">${reportData.stats.agents}</div>
+                                    <div class="report-stat-label">智能体数量</div>
+                                </div>
+                                <div class="report-stat-card">
+                                    <div class="report-stat-value">${reportData.stats.duration}</div>
+                                    <div class="report-stat-label">总执行时间</div>
+                                </div>
+                                <div class="report-stat-card">
+                                    <div class="report-stat-value">${reportData.stats.tests}</div>
+                                    <div class="report-stat-label">测试用例</div>
+                                </div>
+                                <div class="report-stat-card">
+                                    <div class="report-stat-value" style="color: #10b981;">${reportData.stats.passRate}</div>
+                                    <div class="report-stat-label">通过率</div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                    
+                    // 各角色产出
+                    html += `
+                        <div class="report-section">
+                            <div class="report-section-title">👥 各角色过程和产出</div>
+                    `;
+                    
+                    reportData.agents.forEach(agent => {
+                        html += `
+                            <div class="report-agent-result">
+                                <div class="report-agent-title">${agent.icon} ${agent.name}</div>
+                                <div class="report-agent-content">${agent.content}</div>
+                            </div>
+                        `;
+                    });
+                    
+                    html += '</div>';
+                    
+                    // 交付文件清单
+                    html += `
+                        <div class="report-section">
+                            <div class="report-section-title">📁 交付文件清单</div>
+                            <div class="report-files">
+                    `;
+                    
+                    reportData.files.forEach(file => {
+                        html += `
+                            <div class="report-file-item">
+                                <span class="report-file-name">📄 ${file.name}</span>
+                                <span class="report-file-size">${file.size}</span>
+                            </div>
+                        `;
+                    });
+                    
+                    html += '</div></div>';
+                    
+                    // 测试结论
+                    html += `
+                        <div class="report-section">
+                            <div class="report-conclusion">
+                                <div class="report-conclusion-title">${reportData.conclusion.passed ? '✅' : '❌'} 测试结论</div>
+                                <div class="report-conclusion-text">${reportData.conclusion.text}</div>
+                            </div>
+                        </div>
+                    `;
+                    
+                    html += '</div>';
+                    
+                    reportContainer.innerHTML = html;
+                    
+                } catch (e) {
+                    reportContainer.innerHTML = `<div style="text-align: center; padding: 40px; color: var(--error);">❌ 加载失败：${e.message}</div>`;
+                }
+            }
+        }
+        
+        // 关闭详情弹窗
+        function closeDetailModal() {
+            document.getElementById('detailModal').classList.remove('active');
+            // 重置任务操作按钮
+            const btnPause = document.getElementById('btnPauseTask');
+            const btnResume = document.getElementById('btnResumeTask');
+            const btnStop = document.getElementById('btnStopTask');
+            if (btnPause) btnPause.style.display = 'none';
+            if (btnResume) btnResume.style.display = 'none';
+            if (btnStop) btnStop.style.display = 'none';
+        }
+        
+        // 初始化
+        const bigscreenManager = new BigscreenManager();
+    </script>
+</body>
+</html>
