@@ -2,6 +2,9 @@
 
 一个基于 FastAPI 和 WebSocket 的多智能体协作可视化控制台，支持实时任务监控、协作流程可视化和 Agent 状态追踪。
 
+![Uploading 4f1aaf54-eff5-479b-9f8b-78d85dc44d1d.png…]()
+
+
 ## 🚀 功能特性
 
 - ✅ **任务管理** - 创建、查看和管理多 Agent 协作任务
